@@ -12,6 +12,8 @@ public enum ApplicationStatus {
     REJECTED,
     WITHDRAWN;
 
+    public static final Set<ApplicationStatus> ACTIVE = Set.of(APPLIED, SCREENING, INTERVIEW, OFFER);
+
     private static final Map<ApplicationStatus, Set<ApplicationStatus>> TRANSITIONS =
             new EnumMap<>(ApplicationStatus.class);
 
