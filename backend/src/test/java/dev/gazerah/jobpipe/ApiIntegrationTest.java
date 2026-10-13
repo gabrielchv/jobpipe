@@ -54,13 +54,15 @@ class ApiIntegrationTest {
 
     @Test
     void signupLoginAndRefreshRoundTrip() throws Exception {
-        String access = signup();
+        JsonNode signup = signupResponse();
+        String access = signup.get("token").asText();
+        String refresh = signup.get("refreshToken").asText();
 
         login();
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"" + signupRefreshToken() + "\"}"))
+                        .content("{\"refreshToken\":\"" + refresh + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
@@ -120,8 +122,10 @@ class ApiIntegrationTest {
         return readField(signupRequest().andExpect(status().isCreated()), "token");
     }
 
-    private String signupRefreshToken() throws Exception {
-        return readField(signupRequest().andExpect(status().isCreated()), "refreshToken");
+    private JsonNode signupResponse() throws Exception {
+        return objectMapper.readTree(signupRequest()
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
     }
 
     private ResultActions signupRequest() throws Exception {
