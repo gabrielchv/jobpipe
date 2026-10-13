@@ -1,6 +1,8 @@
 package dev.gazerah.jobpipe.auth.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public record RefreshRequest(
-        jakarta.validation.constraints.@NotBlank String refreshToken
+        @NotBlank String refreshToken
 ) {
 }

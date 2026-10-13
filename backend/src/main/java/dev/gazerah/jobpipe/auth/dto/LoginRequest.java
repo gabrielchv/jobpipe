@@ -1,7 +1,9 @@
 package dev.gazerah.jobpipe.auth.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public record LoginRequest(
-        jakarta.validation.constraints.@NotBlank String email,
-        jakarta.validation.constraints.@NotBlank String password
+        @NotBlank String email,
+        @NotBlank String password
 ) {
 }
