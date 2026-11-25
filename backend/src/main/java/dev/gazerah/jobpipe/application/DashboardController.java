@@ -27,8 +27,18 @@ public class DashboardController {
         this.staleDays = staleDays;
     }
 
+    /**
+     * Per-user dashboard counts, cached for 60s.
+     *
+     * The key is explicit. `@Cacheable("stats")` without one keys on the method
+     * arguments, and the only argument is the `UserPrincipal` Spring Security
+     * builds for each request. `UserPrincipal` has no `equals`/`hashCode`, so the
+     * key compared by identity, no two requests ever produced the same key, and
+     * the cache never returned a hit — while still storing one entry per request
+     * for a minute.
+     */
     @GetMapping
-    @Cacheable("stats")
+    @Cacheable(value = "stats", key = "#principal.userId")
     public DashboardStats stats(@AuthenticationPrincipal UserPrincipal principal) {
         List<JobApplication> applications = repository.findByUserIdOrderByAppliedAtDesc(principal.getUserId());
 

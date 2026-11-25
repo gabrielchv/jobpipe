@@ -16,7 +16,11 @@ public class CacheConfig {
     @Bean
     public CacheManager cacheManager() {
         CaffeineCacheManager manager = new CaffeineCacheManager("stats");
-        manager.setCaffeine(Caffeine.newBuilder().expireAfterWrite(Duration.ofSeconds(60)));
+        // Entries are per user, so the cache needs a ceiling: without one the
+        // store grows with the number of distinct accounts seen in a minute.
+        manager.setCaffeine(Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofSeconds(60))
+                .maximumSize(10_000));
         return manager;
     }
 }

@@ -72,6 +72,7 @@ public class JobApplicationService {
     }
 
     @Transactional
+    @CacheEvict(value = "stats", allEntries = true)
     public ApplicationResponse touchContact(Long userId, Long id) {
         JobApplication application = require(userId, id);
         application.touchContact(Instant.now());
@@ -83,6 +84,7 @@ public class JobApplicationService {
     }
 
     @Transactional
+    @CacheEvict(value = "stats", allEntries = true)
     public ActivityResponse addNote(Long userId, Long id, String message) {
         JobApplication application = require(userId, id);
         ActivityEvent event = activityRepository.save(
