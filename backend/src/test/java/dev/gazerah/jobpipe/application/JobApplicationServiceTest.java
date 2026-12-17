@@ -16,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,6 +64,21 @@ class JobApplicationServiceTest {
 
         assertThrows(IllegalTransitionException.class,
                 () -> service.updateStatus(USER, 1L, ApplicationStatus.OFFER));
+    }
+
+    @Test
+    void updateStatusToTheSameStatusLogsNothing() {
+        // The early return in changeStatus meant the transition was a no-op, but
+        // the caller logged `previous -> status` unconditionally: a REJECTED ->
+        // REJECTED PATCH appended a fake STATUS_CHANGED event, repeatable to spam
+        // the timeline.
+        JobApplication application = application();
+        when(repository.findByIdAndUserId(1L, USER)).thenReturn(Optional.of(application));
+
+        service.updateStatus(USER, 1L, ApplicationStatus.APPLIED);
+
+        assertEquals(ApplicationStatus.APPLIED, application.getStatus());
+        verify(activityRepository, never()).save(any());
     }
 
     @Test

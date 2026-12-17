@@ -62,7 +62,11 @@ public class JobApplicationService {
     public ApplicationResponse updateStatus(Long userId, Long id, ApplicationStatus status) {
         JobApplication application = require(userId, id);
         ApplicationStatus previous = application.getStatus();
-        application.changeStatus(status);
+
+        if (!application.changeStatus(status)) {
+            // Already in that status: a no-op, not a transition to record.
+            return ApplicationResponse.from(application);
+        }
 
         activityRepository.save(new ActivityEvent(
                 application.getId(), ActivityType.STATUS_CHANGED,

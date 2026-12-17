@@ -59,14 +59,24 @@ public class JobApplication extends BaseEntity {
         this.appliedAt = appliedAt == null ? Instant.now() : appliedAt;
     }
 
-    public void changeStatus(ApplicationStatus target) {
+    /**
+     * Moves the application to {@code target}. Returns whether it changed.
+     *
+     * A self-transition is a no-op, not a failure, so a client that PATCHes the
+     * status it already has gets a 200. But it must not be recorded as a change:
+     * the caller used to log `previous -> status` unconditionally, so a
+     * `REJECTED -> REJECTED` PATCH appended a fake STATUS_CHANGED timeline event
+     * — repeatable indefinitely to spam the timeline.
+     */
+    public boolean changeStatus(ApplicationStatus target) {
         if (this.status == target) {
-            return;
+            return false;
         }
         if (!this.status.canTransitionTo(target)) {
             throw new IllegalTransitionException(this.status, target);
         }
         this.status = target;
+        return true;
     }
 
     public void touchContact(Instant at) {
