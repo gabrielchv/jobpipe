@@ -45,6 +45,10 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Logout must be authenticated: it revokes the caller's
+                        // tokens, so it needs a caller. Declared before the
+                        // `/api/auth/**` permitAll, which would otherwise match it.
+                        .requestMatchers("/api/auth/logout").authenticated()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/prometheus", "/ws/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/**").authenticated()

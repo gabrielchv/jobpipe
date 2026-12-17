@@ -47,6 +47,11 @@ public class AuthController {
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal UserPrincipal principal) {
+        // /api/auth/** is permitAll, so the filter chain can reach here without a
+        // principal. Refuse rather than NPE on a null user.
+        if (principal == null) {
+            throw new org.springframework.security.authentication.BadCredentialsException("Authentication required");
+        }
         authService.logout(principal.getUserId());
     }
 }
