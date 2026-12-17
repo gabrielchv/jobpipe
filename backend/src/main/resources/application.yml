@@ -17,6 +17,10 @@ server:
   port: ${PORT:8080}
 
 app:
+  cors:
+    # Comma-separated origins for a separately hosted frontend. Empty means
+    # same-origin only, which is how the app is deployed (static files in the jar).
+    allowed-origins: ${ALLOWED_ORIGINS:}
   jwt:
     secret: ${JWT_SECRET:change-me-please-change-me-please-change-me-32chars}
     access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
