@@ -217,4 +217,43 @@ class ApiIntegrationTest {
                         .content("{\"company\":\"Acme\",\"role\":\"Engineer\",\"url\":\"https://example.com/jobs/1\"}"))
                 .andExpect(status().isCreated());
     }
+
+    @Test
+    void logoutRevokesAccessAndRefreshTokens() throws Exception {
+        JsonNode signup = signupResponse();
+        String access = signup.get("token").asText();
+        String refresh = signup.get("refreshToken").asText();
+
+        mockMvc.perform(get("/api/applications").header("Authorization", bearer(access)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/logout").header("Authorization", bearer(access)))
+                .andExpect(status().isNoContent());
+
+        // The access token named the old token version; the filter refuses it.
+        mockMvc.perform(get("/api/applications").header("Authorization", bearer(access)))
+                .andExpect(status().isUnauthorized());
+
+        // And the refresh token cannot mint a new pair.
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refresh + "\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loggingInAgainAfterLogoutWorks() throws Exception {
+        JsonNode signup = signupResponse();
+        String access = signup.get("token").asText();
+
+        mockMvc.perform(post("/api/auth/logout").header("Authorization", bearer(access)))
+                .andExpect(status().isNoContent());
+
+        // A fresh login names the new token version and is accepted.
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
 }

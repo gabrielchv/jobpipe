@@ -1,5 +1,7 @@
 package dev.gazerah.jobpipe.auth;
 
+import dev.gazerah.jobpipe.user.User;
+import dev.gazerah.jobpipe.user.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -18,9 +20,11 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -42,6 +46,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             Long userId = ((Number) claims.get("userId")).longValue();
+
+            // A token issued before the user's last logout names an older token
+            // version. Refusing it here is what makes `POST /api/auth/logout`
+            // actually end the session instead of only asking the client to
+            // forget the token.
+            User user = userRepository.findById(userId).orElse(null);
+            if (user == null) {
+                SecurityContextHolder.clearContext();
+                return;
+            }
+            Integer tokenVersion = claims.get("tv", Integer.class);
+            if (tokenVersion != null && tokenVersion != user.getTokenVersion()) {
+                SecurityContextHolder.clearContext();
+                return;
+            }
+
             UserPrincipal principal = new UserPrincipal(userId, claims.getSubject());
 
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

@@ -69,13 +69,35 @@ public class AuthService {
         User user = userRepository.findByEmail(claims.getSubject())
                 .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
 
+        // A token from before the user's last logout (or a stolen one after it)
+        // names an older revision; refuse it rather than mint a fresh pair.
+        Integer tokenVersion = claims.get("tv", Integer.class);
+        if (tokenVersion != null && tokenVersion != user.getTokenVersion()) {
+            throw new BadCredentialsException("Invalid refresh token");
+        }
+
         return toResponse(user);
+    }
+
+    /**
+     * Withdraws every token issued for this user.
+     *
+     * A JWT cannot be un-signed, so revocation is a counter the token names and
+     * the server moves past. Both the refresh path and the access-token filter
+     * compare `tv` against the row.
+     */
+    @Transactional
+    public void logout(Long userId) {
+        userRepository.findById(userId).ifPresent(user -> {
+            user.revokeTokens();
+            userRepository.save(user);
+        });
     }
 
     private AuthResponse toResponse(User user) {
         return new AuthResponse(
-                jwtService.issueAccess(user.getId(), user.getEmail()),
-                jwtService.issueRefresh(user.getId(), user.getEmail()),
+                jwtService.issueAccess(user.getId(), user.getEmail(), user.getTokenVersion()),
+                jwtService.issueRefresh(user.getId(), user.getEmail(), user.getTokenVersion()),
                 user.getId(),
                 user.getFullName(),
                 user.getEmail());

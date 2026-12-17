@@ -32,7 +32,19 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('user', JSON.stringify(user.value))
   }
 
-  function logout() {
+  async function logout() {
+    // Ask the server to revoke first: clearing localStorage only tells this
+    // browser to forget its tokens, while the server keeps honouring them until
+    // they expire. The request is best-effort — the local session is cleared
+    // either way, and a failed logout must not strand the user signed in.
+    if (token.value) {
+      try {
+        await api.post('/auth/logout')
+      } catch {
+        // Already expired or offline: nothing more to do locally.
+      }
+    }
+
     token.value = null
     user.value = null
     localStorage.removeItem('token')

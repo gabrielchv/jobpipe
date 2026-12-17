@@ -18,6 +18,9 @@ public class User extends BaseEntity {
     @Column(name = "full_name", nullable = false)
     private String fullName;
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     protected User() {
     }
 
@@ -37,5 +40,14 @@ public class User extends BaseEntity {
 
     public String getFullName() {
         return fullName;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    /** Invalidates every token issued for this user so far. */
+    public void revokeTokens() {
+        this.tokenVersion += 1;
     }
 }

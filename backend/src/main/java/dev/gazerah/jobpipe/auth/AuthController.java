@@ -6,6 +6,7 @@ import dev.gazerah.jobpipe.auth.dto.RefreshRequest;
 import dev.gazerah.jobpipe.auth.dto.SignupRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,5 +37,16 @@ public class AuthController {
     @PostMapping("/refresh")
     public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return authService.refresh(request);
+    }
+
+    /**
+     * Revokes every token for the caller. The endpoint is behind `authenticated`
+     * in SecurityConfig, so a stolen access token can also be revoked by the
+     * owner signing out.
+     */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@AuthenticationPrincipal UserPrincipal principal) {
+        authService.logout(principal.getUserId());
     }
 }
