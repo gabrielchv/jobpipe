@@ -17,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ReminderService {
@@ -52,7 +54,19 @@ public class ReminderService {
         stale.addAll(repository.findNeverContacted(cutoff, active));
         stale.addAll(repository.findStale(cutoff, active));
 
+        // The job runs daily and an untouched application stays stale until the
+        // user acts, so without this the same reminder is sent every day. Skip
+        // anything already reminded within the window.
+        Set<Long> reminded = stale.isEmpty()
+                ? Set.of()
+                : new HashSet<>(activityRepository.findApplicationIdsWithActivitySince(
+                        ActivityType.REMINDER, cutoff,
+                        stale.stream().map(JobApplication::getId).toList()));
+
         for (JobApplication application : stale) {
+            if (reminded.contains(application.getId())) {
+                continue;
+            }
             notifications.sendReminder(application.getUserId(), new ReminderPayload(
                     application.getId(),
                     application.getCompany(),
