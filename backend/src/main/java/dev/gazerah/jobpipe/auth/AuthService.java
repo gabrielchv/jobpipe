@@ -9,6 +9,7 @@ import dev.gazerah.jobpipe.user.User;
 import dev.gazerah.jobpipe.user.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,12 +34,18 @@ public class AuthService {
             throw new ConflictException("Email already registered");
         }
 
-        User user = userRepository.save(new User(
-                request.email(),
-                passwordEncoder.encode(request.password()),
-                request.fullName()));
-
-        return toResponse(user);
+        try {
+            // `saveAndFlush` so the unique-email constraint is checked here, not
+            // at commit — a concurrent signup for the same address would
+            // otherwise surface as a 500 from the flush rather than a 409.
+            User user = userRepository.saveAndFlush(new User(
+                    request.email(),
+                    passwordEncoder.encode(request.password()),
+                    request.fullName()));
+            return toResponse(user);
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("Email already registered");
+        }
     }
 
     @Transactional(readOnly = true)
