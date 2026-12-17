@@ -1,6 +1,7 @@
 package dev.gazerah.jobpipe.application.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -19,6 +20,9 @@ public record ApplicationCreateRequest(
         @Size(max = 255) String location,
         @Size(max = 255) String salary,
         String notes,
+        // "Applied" cannot be in the future; a future timestamp would also keep
+        // the application out of every stale/follow-up query until that date.
+        @PastOrPresent
         Instant appliedAt
 ) {
 }
