@@ -10,6 +10,19 @@ const route = useRoute()
 const id = Number(route.params.id)
 
 const application = ref<Application | null>(null)
+
+// Rows created before the server started validating the scheme may still hold a
+// `javascript:` URL, and the value is bound straight into an <a href>. Only an
+// http(s) URL is rendered as a link; anything else is shown as inert text.
+function isWebUrl(value: string | undefined | null): boolean {
+  if (!value) return false
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
 const timeline = ref<ActivityEvent[]>([])
 const error = ref('')
 const note = ref('')
@@ -103,7 +116,10 @@ onMounted(load)
         <dd>{{ application.lastContactAt ? new Date(application.lastContactAt).toLocaleDateString() : '—' }}</dd>
       </dl>
       <p v-if="application.url">
-        <a :href="application.url" target="_blank" rel="noopener">Open job posting</a>
+        <a v-if="isWebUrl(application.url)" :href="application.url" target="_blank" rel="noopener">
+          Open job posting
+        </a>
+        <span v-else class="muted">{{ application.url }}</span>
       </p>
       <p v-if="application.notes" class="notes">{{ application.notes }}</p>
     </div>

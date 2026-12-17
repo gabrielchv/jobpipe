@@ -170,4 +170,51 @@ class ApiIntegrationTest {
     private String bearer(String token) {
         return "Bearer " + token;
     }
+
+    @Test
+    void signupRejectsAnOverlongNameWith400NotA500() throws Exception {
+        // `full_name` is VARCHAR(255). Without a @Size bound a 300-character
+        // name passed validation and failed at the insert, which the generic
+        // handler turned into a 500 — a client error reported as a server fault.
+        String longName = "a".repeat(300);
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"" + longName + "\",\"email\":\"" + email
+                                + "\",\"password\":\"password123\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void signupRejectsAMalformedEmailWith400() throws Exception {
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Gabriel\",\"email\":\"not-an-email\",\"password\":\"password123\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void creatingAnApplicationRejectsANonHttpUrl() throws Exception {
+        // The url is rendered straight into an <a href>; a `javascript:` value
+        // would execute when the owner clicked "Open job posting".
+        String token = signup();
+
+        for (String url : new String[]{"javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "ftp://x"}) {
+            mockMvc.perform(post("/api/applications")
+                            .header("Authorization", bearer(token))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"company\":\"Acme\",\"role\":\"Engineer\",\"url\":\"" + url + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void creatingAnApplicationAcceptsAnHttpsUrl() throws Exception {
+        String token = signup();
+
+        mockMvc.perform(post("/api/applications")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"company\":\"Acme\",\"role\":\"Engineer\",\"url\":\"https://example.com/jobs/1\"}"))
+                .andExpect(status().isCreated());
+    }
 }
