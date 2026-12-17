@@ -2,6 +2,9 @@ package dev.gazerah.jobpipe.ws;
 
 import dev.gazerah.jobpipe.auth.JwtService;
 import dev.gazerah.jobpipe.auth.TokenType;
+import dev.gazerah.jobpipe.user.User;
+import dev.gazerah.jobpipe.user.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.context.annotation.Configuration;
@@ -22,9 +25,17 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public WebSocketConfig(JwtService jwtService) {
+    @Autowired
+    public WebSocketConfig(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
+    }
+
+    /** For tests that exercise the interceptor without a user table. */
+    WebSocketConfig(JwtService jwtService) {
+        this(jwtService, null);
     }
 
     @Override
@@ -120,6 +131,17 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         if (!(userId instanceof Number number)) {
             throw new StompAuthenticationException("token carries no user");
         }
+
+        // The same revocation check the HTTP filter makes: a token issued before
+        // the user logged out must not open a socket either.
+        if (userRepository != null) {
+            User user = userRepository.findById(number.longValue()).orElse(null);
+            Integer tokenVersion = claims.get("tv", Integer.class);
+            if (user == null || (tokenVersion != null && tokenVersion != user.getTokenVersion())) {
+                throw new StompAuthenticationException("token has been revoked");
+            }
+        }
+
         accessor.setUser(new StompPrincipal(String.valueOf(number.longValue())));
     }
 }
