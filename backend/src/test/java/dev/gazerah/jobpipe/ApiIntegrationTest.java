@@ -262,4 +262,16 @@ class ApiIntegrationTest {
         mockMvc.perform(post("/api/auth/logout"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void creatingAnApplicationRejectsOversizedNotes() throws Exception {
+        String token = signup();
+        String notes = "n".repeat(4001);
+
+        mockMvc.perform(post("/api/applications")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"company\":\"Acme\",\"role\":\"Engineer\",\"notes\":\"" + notes + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

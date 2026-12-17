@@ -19,7 +19,9 @@ public record ApplicationCreateRequest(
         String url,
         @Size(max = 255) String location,
         @Size(max = 255) String salary,
-        String notes,
+        // TEXT is unbounded; without a cap one request can store an arbitrarily
+        // large body that is then returned on every list.
+        @Size(max = 4000) String notes,
         // "Applied" cannot be in the future; a future timestamp would also keep
         // the application out of every stale/follow-up query until that date.
         @PastOrPresent
